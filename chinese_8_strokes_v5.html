@@ -1,0 +1,142 @@
+
+<h2 class="sr-only">The 8 basic Chinese stroke types animated with HanziWriter, target stroke in colour, rest in grey.</h2>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+.wrap{padding:1.5rem 1rem 2rem;font-family:var(--font-sans),sans-serif}
+.lbl{font-size:11px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:.08em;margin-bottom:1rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--color-background-primary);border:.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:12px;display:flex;align-items:center;gap:12px;position:relative;cursor:pointer;transition:border-color .15s}
+.card:hover{border-color:var(--color-border-secondary)}
+.box{flex-shrink:0;width:72px;height:72px;background:var(--color-background-secondary);border-radius:var(--border-radius-md);position:relative}
+.info{flex:1;min-width:0}
+.cn{font-size:18px;font-weight:700;color:var(--color-text-primary);line-height:1.1}
+.py{font-size:12px;font-weight:500;color:#FF6B35;margin:2px 0 1px}
+.en{font-size:12px;color:var(--color-text-secondary);margin-bottom:4px}
+.ex{font-size:11px;color:var(--color-text-tertiary)}
+.hint{font-size:10px;color:var(--color-text-tertiary);position:absolute;bottom:7px;right:9px}
+</style>
+
+<div class="wrap">
+  <p class="lbl">The 8 basic Chinese stroke types — tap to replay</p>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+<script>
+const GREY = '#cccccc';
+const DEFS = [
+  {cn:'横',py:'héng', en:'Horizontal',   char:'王',ex:'wáng — king',    color:'#FF6B35', si:0, total:4},
+  {cn:'竖',py:'shù',  en:'Vertical',     char:'中',ex:'zhōng — centre', color:'#4A90D9', si:3, total:4},
+  {cn:'撇',py:'piě',  en:'Left-falling', char:'人',ex:'rén — person',   color:'#E85D8A', si:0, total:2},
+  {cn:'捺',py:'nà',   en:'Right-falling',char:'人',ex:'rén — person',   color:'#27AE60', si:1, total:2},
+  {cn:'点',py:'diǎn', en:'Dot',          char:'太',ex:'tài — too/very', color:'#9B59B6', si:3, total:4},
+  {cn:'折',py:'zhé',  en:'Turning',      char:'日',ex:'rì — sun/day',   color:'#F5A623', si:1, total:4},
+  {cn:'钩',py:'gōu',  en:'Hook',         char:'小',ex:'xiǎo — small',   color:'#1ABC9C', si:0, total:3},
+  {cn:'提',py:'tí',   en:'Rising',       char:'打',ex:'dǎ — to hit/do', color:'#E74C3C', si:2, total:5},
+];
+
+function cdLoader(char, onLoad, onError) {
+  fetch(`https://cdn.jsdelivr.net/npm/hanzi-writer-data@latest/${encodeURIComponent(char)}.json`)
+    .then(r => r.json()).then(onLoad).catch(onError);
+}
+
+function buildCard(def, idx) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.style.borderLeft = `3px solid ${def.color}`;
+  card.innerHTML = `
+    <div class="box" id="box${idx}"></div>
+    <div class="info">
+      <div class="cn">${def.cn}</div>
+      <div class="py">${def.py}</div>
+      <div class="en">${def.en}</div>
+      <div class="ex">${def.char} · ${def.ex}</div>
+    </div>
+    <span class="hint">tap to replay</span>`;
+  document.getElementById('grid').appendChild(card);
+
+  const box = document.getElementById(`box${idx}`);
+
+  // Layer 1: grey base — shows all strokes statically in grey
+  const d1 = document.createElement('div');
+  d1.style.cssText = 'position:absolute;top:0;left:0;width:72px;height:72px';
+  box.appendChild(d1);
+
+  // Layer 2: coloured — animated, only target stroke visible
+  const d2 = document.createElement('div');
+  d2.style.cssText = 'position:absolute;top:0;left:0;width:72px;height:72px;pointer-events:none';
+  box.appendChild(d2);
+
+  const opts = {
+    width: 72, height: 72, padding: 6,
+    charDataLoader: cdLoader,
+    showOutline: false,
+  };
+
+  const wGrey = HanziWriter.create(d1, def.char, {
+    ...opts,
+    strokeColor: GREY,
+    radicalColor: GREY,
+    outlineColor: 'rgba(0,0,0,0.08)',
+    showOutline: true,
+    strokeAnimationSpeed: 1.5,
+    delayBetweenStrokes: 50,
+  });
+
+  const wColor = HanziWriter.create(d2, def.char, {
+    ...opts,
+    strokeColor: def.color,
+    radicalColor: def.color,
+    strokeAnimationSpeed: 0.9,
+    delayBetweenStrokes: 0,
+  });
+
+  let running = false;
+
+  function play() {
+    if (running) return;
+    running = true;
+
+    // Reset both
+    wGrey.hideCharacter({ duration: 0 });
+    wColor.hideCharacter({ duration: 0 });
+
+    const greyDur   = Math.round(1000 / 1.5);  // ~667ms per grey stroke
+    const colorDur  = Math.round(1000 / 0.9);  // ~1111ms for target stroke
+    const greyGap   = 50;
+    const colorGap  = 150;
+
+    let elapsed = 0;
+
+    for (let i = 0; i < def.total; i++) {
+      const isTarget = i === def.si;
+      const delay = elapsed;
+
+      if (isTarget) {
+        setTimeout(() => {
+          wColor.animateStroke(i, { onComplete: () => {} });
+        }, delay);
+        elapsed += colorDur + colorGap;
+      } else {
+        setTimeout(() => {
+          wGrey.animateStroke(i, { onComplete: () => {} });
+        }, delay);
+        elapsed += greyDur + greyGap;
+      }
+    }
+
+    setTimeout(() => { running = false; }, elapsed + 200);
+  }
+
+  card.addEventListener('click', () => {
+    running = false;
+    wGrey.hideCharacter({ duration: 0 });
+    wColor.hideCharacter({ duration: 0 });
+    setTimeout(play, 50);
+  });
+
+  setTimeout(play, 400 + idx * 1100);
+}
+
+DEFS.forEach(buildCard);
+</script>
