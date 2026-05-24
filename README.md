@@ -1,0 +1,1 @@
+# chinese_8_strokes_v5
